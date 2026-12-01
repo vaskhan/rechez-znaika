@@ -4,27 +4,19 @@
   const $$ = (s, r = document) => [...r.querySelectorAll(s)];
   const RM = matchMedia('(prefers-reduced-motion: reduce)').matches;
 
-  /* ---------- mascot «РечеЗнайка» (SVG) ---------- */
-  const mascot = mode => `<svg class="m m-${mode}" viewBox="${mode === 'mini' ? '14 4 172 170' : '0 0 200 210'}" aria-hidden="true">
-    <ellipse class="shadow" cx="100" cy="202" rx="52" ry="7" fill="rgba(46,37,70,.13)"/>
-    <g class="body-g">
-      <path class="arm-l" d="M44 116c-14 2-26 10-28 21 7 4 19-2 30-11z" fill="#F28C6E"/>
-      <path d="M100 30c-46 0-80 30-80 70 0 26 14 46 36 58l-8 26 28-16c8 2 16 3 24 3 46 0 80-30 80-71S146 30 100 30z" fill="#FFA587"/>
-      <path d="M52 62c12-16 30-22 48-22" fill="none" stroke="#FFC6B2" stroke-width="9" stroke-linecap="round"/>
-      <path d="M100 32c-2-14 6-22 16-25-4 9-2 17-8 25z" fill="#8FD3B6"/><path d="M100 32c-6-10-14-13-21-10 4 7 11 10 21 10z" fill="#5FB88E"/>
-      <ellipse cx="100" cy="132" rx="44" ry="30" fill="#FFE3D6"/>
-      <g class="eyes"><g class="eye-o"><ellipse cx="76" cy="90" rx="17" ry="19" fill="#fff"/><ellipse cx="124" cy="90" rx="17" ry="19" fill="#fff"/>
-        <g class="pupils"><circle cx="79" cy="93" r="8.5" fill="#2E2546"/><circle cx="127" cy="93" r="8.5" fill="#2E2546"/><circle cx="82" cy="89" r="3" fill="#fff"/><circle cx="130" cy="89" r="3" fill="#fff"/></g></g>
-        <path class="happy" d="M64 96q12-15 24 0M112 96q12-15 24 0" fill="none" stroke="#2E2546" stroke-width="5" stroke-linecap="round"/></g>
-      <g fill="none" stroke="#2E2546" stroke-width="3.5"><circle cx="76" cy="90" r="23"/><circle cx="124" cy="90" r="23"/><path d="M97 86q3-5 6 0"/></g>
-      <ellipse class="cheek-p" cx="56" cy="120" rx="10" ry="6" fill="#FF7F98" opacity=".5"/><ellipse class="cheek-p" cx="144" cy="120" rx="10" ry="6" fill="#FF7F98" opacity=".5"/>
-      <path class="mouth" d="M89 121q11 11 22 0" fill="none" stroke="#2E2546" stroke-width="4" stroke-linecap="round"/>
-      <path class="happy" d="M84 118q16 24 32 0z" fill="#C94A30"/>
-      <g class="breath" fill="none" stroke="#7FC1F0" stroke-width="4" stroke-linecap="round"><path d="M118 118h14"/><path d="M120 127h18"/><path d="M118 136h12"/></g>
-      <g class="book"><path d="M54 146l46-9 46 9v32l-46-9-46 9z" fill="#7FC1F0"/><path d="M59 148l39-7v27l-39 7z" fill="#fff"/><path d="M141 148l-39-7v27l39 7z" fill="#fff"/><path d="M66 154l26-5M66 161l26-5M108 149l26 5M108 156l26 5" stroke="#B8A6F2" stroke-width="2.5"/></g>
-      <path class="arm-r" d="M156 116c14 2 26 10 28 21-7 4-19-2-30-11z" fill="#F28C6E"/>
-    </g></svg>`;
-  $$('[data-mascot]').forEach(el => el.insertAdjacentHTML('afterbegin', mascot(el.dataset.mascot)));
+  /* ---------- mascot «РечеЗнайка» (иллюстрации) ---------- */
+  const POSE = { mini: 'head', wave: 'wave', hint: 'point', read: 'read', happy: 'happy', puff: 'blow' };
+  const pic = (p, cls, lazy) => p === 'head'
+    ? `<picture class="${cls}"><source srcset="img/mascot-head.webp" type="image/webp"><img src="img/mascot-head.png" alt="" width="160" height="107" decoding="async"></picture>`
+    : `<picture class="${cls}"><source srcset="img/mascot-${p}.webp" type="image/webp"><img src="img/mascot-${p}.png" alt="" width="480" height="549" draggable="false"${lazy ? ' loading="lazy"' : ''} decoding="async"></picture>`;
+  const mascot = (mode, lazy) => {
+    const p = POSE[mode] || 'wave';
+    let h = `<div class="m m-${mode}" aria-hidden="true"><div class="m__b">${pic(p, 'm__i', lazy)}`;
+    if (mode === 'puff') h += pic('happy', 'm__i m__alt', true) +
+      '<svg class="breath" viewBox="0 0 40 30" aria-hidden="true"><g fill="none" stroke="#7FC1F0" stroke-width="3.5" stroke-linecap="round"><path d="M2 6h16"/><path d="M4 15h22"/><path d="M2 24h14"/></g></svg>';
+    return h + '</div></div>';
+  };
+  $$('[data-mascot]').forEach(el => el.insertAdjacentHTML('afterbegin', mascot(el.dataset.mascot, !el.closest('.hero, .hdr'))));
 
   /* pause infinite animations off-screen */
   const offIO = 'IntersectionObserver' in window ? new IntersectionObserver(es => es.forEach(e => e.target.classList.toggle('is-off', !e.isIntersecting)), { rootMargin: '80px' }) : null;
@@ -43,11 +35,20 @@
   let nearForm = false;
   if ('IntersectionObserver' in window) new IntersectionObserver(([e]) => { nearForm = e.isIntersecting; onScroll(); }).observe($('#contacts'));
 
-  /* hero: parallax + letters assemble into a word */
-  const hero = $('#hero'), word = $('#word'), layers = $$('[data-depth]');
+  /* hero: letters assemble into a word right after load (while first screen is visible) + parallax */
+  const hero = $('#hero'), word = $('#word'), scene = $('#scene'), layers = $$('[data-depth]');
   let heroH = hero.offsetHeight;
   addEventListener('resize', () => { heroH = hero.offsetHeight; onScroll(); }, { passive: true });
-  if (RM) word.style.setProperty('--p', 1);
+  const playHero = () => {
+    if (scene.classList.contains('is-go')) return;
+    scene.classList.add('is-go');
+    setTimeout(() => word.classList.add('is-done'), RM ? 0 : 2000);
+  };
+  if (RM || !('IntersectionObserver' in window)) playHero();
+  else {
+    const hIO = new IntersectionObserver(es => { if (es.some(e => e.isIntersecting)) { playHero(); hIO.disconnect(); } }, { threshold: 0 });
+    hIO.observe(scene);
+  }
 
   let ticking = false;
   function onScroll() {
@@ -57,9 +58,6 @@
       hdr.classList.toggle('is-scrolled', y > 10);
       dock.classList.toggle('is-on', y > 420 && !nearForm);
       if (!RM && y < heroH * 1.2) {
-        const p = Math.min(1, y / (heroH * 0.42));
-        word.style.setProperty('--p', p.toFixed(3));
-        word.classList.toggle('is-done', p >= 1);
         layers.forEach(l => { l.style.transform = `translate3d(0,${(y * l.dataset.depth).toFixed(1)}px,0)`; });
       }
       ticking = false;
